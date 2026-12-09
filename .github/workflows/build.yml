@@ -1,0 +1,45 @@
+
+name: LiveSimBooter CI Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: xcodebuild -version
+
+      - name: Run project tests
+        run: |
+          sh Tests/run.sh
+
+      - name: Build iOS app
+        run: |
+          xcodebuild \
+            -project LiveSimBooter.xcodeproj \
+            -scheme LiveSimBooter \
+            -configuration Debug \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/build" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package build for inspection
+        if: success()
+        run: |
+          cd "$RUNNER_TEMP/build/Build/Products/Debug-iphoneos"
+          zip -r "$GITHUB_WORKSPACE/LiveSimBooter-build.zip" LiveSimBooter.app
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveSimBooter-build
+          path: LiveSimBooter-build.zip
+          if-no-files-found: warn
